@@ -1,0 +1,81 @@
+# Haskell Build Artifacts
+dist/
+dist-newstyle/
+_dist/
+.stack-work/
+*.hi
+*.o
+*.prof
+*.aux
+*.hp
+*.ps
+*.eventlog
+
+# Cabal Build Files
+cabal.project.local
+cabal.project.local~
+.ghc.environment.*
+
+# Stack Build Files
+.stack-work/
+stack.yaml.lock
+
+# GHC Files
+*.ghc
+*.ghci
+.ghci
+
+# Compiled Executables
+*.exe
+budget-tracker
+budget-tracker.exe
+
+# IDE Files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS Generated Files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Temporary Files
+*.tmp
+*.temp
+*.bak
+*.backup
+*~
+
+# Log Files
+*.log
+
+# Package Database
+*.conf
+package.cache
+
+# Haddock Documentation
+doc/
+
+# Profiling
+*.prof
+*.aux
+*.hp
+*.eventlog
+
+# Coverage Reports
+.hpc/
+*.tix
+
+# Editor Backup Files
+*#
+.#*
+
+# Project Specific
+# Add any project-specific files you want to ignore here

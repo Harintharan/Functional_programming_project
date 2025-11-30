@@ -1,0 +1,23 @@
+# Complete Budget Tracker Demo Commands
+# Copy and paste these inputs when prompted
+
+# 1. First, load the sample transactions
+1
+sample-transactions.csv
+
+# 2. Set up budget plan
+3
+3000
+rent,1500
+food,600
+transport,200
+utilities,300
+entertainment,200
+shopping,200
+other,100
+
+# 3. View the analysis
+4
+
+# 4. Exit the application
+5

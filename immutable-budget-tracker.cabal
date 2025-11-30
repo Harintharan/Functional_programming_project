@@ -1,0 +1,18 @@
+﻿cabal-version: >=1.10
+name: immutable-budget-tracker
+version: 0.1.0.0
+build-type: Simple
+license: MIT
+license-file: LICENSE
+author: You
+maintainer: nharintharan@gmail.com,thevarasathayanan@gmail.com,bvithushan1999@gmail.com
+synopsis: Immutable Budget Tracker - functional finance tool
+category: Finance
+
+executable budget-tracker
+  main-is: Main.hs
+  hs-source-dirs: app, src
+  other-modules: DataTypes, IOHandler, Processing, Utils
+  default-language: Haskell2010
+  ghc-options: -Wall
+  build-depends: base >=4.14 && <4.20

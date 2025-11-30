@@ -1,0 +1,10 @@
+﻿Introduction & Problem Statement
+Related Work / Industrial Relevance of Functional Finance
+System Design
+  - Data Types & Modules
+  - Pure Functions and IO Separation
+Implementation Details & Key Functions
+Results: Sample Runs & Discussion
+Functional Programming Concepts Used
+Limitations & Future Enhancements
+Conclusion

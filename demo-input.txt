@@ -1,0 +1,14 @@
+1
+sample-transactions.csv
+3
+5000
+rent,1200
+food,500
+utilities,300
+transport,150
+entertainment,200
+shopping,100
+other,0
+
+4
+5
