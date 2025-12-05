@@ -1,4 +1,9 @@
+{-# LANGUAGE DeriveGeneric #-}
+
 module DataTypes where
+
+import Control.DeepSeq (NFData)
+import GHC.Generics (Generic)
 
 data Category
     = Food
@@ -8,7 +13,9 @@ data Category
     | Shopping
     | Entertainment
     | Other
-    deriving (Show, Eq, Ord, Enum, Bounded)
+    deriving (Show, Eq, Ord, Enum, Bounded, Generic)
+
+instance NFData Category
 
 data TxType = Income | Expense
   deriving (Show, Eq)

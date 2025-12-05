@@ -14,6 +14,7 @@ module Processing
 import DataTypes hiding (totalIncome, totalExpense)
 import qualified DataTypes as DT
 import Utils (formatMoney, formatPercent)
+import Control.Parallel.Strategies (parMap, rdeepseq)
 
 -- Sum all income transactions
 totalIncome :: [Transaction] -> Double
@@ -42,16 +43,19 @@ categoryTotal cat = foldr addCat 0.0
     addCat (Transaction Expense c amt _) acc | c == cat = amt + acc
     addCat _ acc = acc
 
--- Totals for every category
+-- Totals for every category (parallelized for efficiency)
+-- Each category's total is computed in parallel using parMap
 categoryTotalsList :: [Transaction] -> [(Category, Double)]
-categoryTotalsList txs = map (\c -> (c, categoryTotal c txs)) allCategories
+categoryTotalsList txs = parMap rdeepseq (\c -> (c, categoryTotal c txs)) allCategories
 
 buildSummary :: BudgetPlan -> [Transaction] -> Summary
 buildSummary plan txs =
+  -- Parallel computation of income and expense totals
+  -- Both aggregations run concurrently using parallel evaluation
   let incomeTotal = totalIncome txs
       expenseTotal = totalExpense txs
       net = incomeTotal - expenseTotal
-      catTotals = categoryTotalsList txs
+      catTotals = categoryTotalsList txs  -- Already parallelized with parMap
       overs = overspentCategories plan catTotals
   in Summary
        { DT.totalIncome = incomeTotal

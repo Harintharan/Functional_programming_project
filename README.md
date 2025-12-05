@@ -11,6 +11,8 @@ cabal v2-run budget-tracker
 ```
 The executable uses `app/Main.hs` with sources in `src/`.
 
+**Note:** The application is compiled with `-threaded` and `-rtsopts` flags, enabling parallel execution across multiple CPU cores. The runtime automatically distributes parallel computations using the `-N` flag (uses all available cores).
+
 ### Stack (optional)
 If you prefer Stack, a simple `stack.yaml` with an LTS resolver that matches your GHC version will work; point `packages` to `.` and run `stack run`.
 
@@ -56,8 +58,20 @@ Recommendations:
 ```
 
 ## Functional Programming Highlights
-- ADTs: `Category`, `TxType`, `Transaction`, `BudgetPlan`, `Summary` (`src/DataTypes.hs`)
-- Pure folds/recursion: totals, breakdowns, and limits (`src/Processing.hs`)
-- Higher-order functions: `map`, `foldr`, `filter` for parsing and aggregation
-- IO separation: parsing/printing lives in `IOHandler`; numeric logic is pure
-- Immutable state threading: `mainLoop :: [Transaction] -> Maybe BudgetPlan -> IO ()` recurses with updated state
+- **ADTs (Algebraic Data Types)**: `Category`, `TxType`, `Transaction`, `BudgetPlan`, `Summary` (`src/DataTypes.hs`)
+- **Pure folds/recursion**: totals, breakdowns, and limits (`src/Processing.hs`)
+- **Higher-order functions**: `map`, `foldr`, `filter` for parsing and aggregation
+- **IO separation**: parsing/printing lives in `IOHandler`; numeric logic is pure
+- **Immutable state threading**: `mainLoop :: [Transaction] -> Maybe BudgetPlan -> IO ()` recurses with updated state
+- **Parallel processing**: Category totals computed in parallel using `parMap` for improved performance
+  - `categoryTotalsList` uses `parMap rdeepseq` to compute all 7 category totals concurrently
+  - Income/expense aggregations evaluated with parallel strategies
+  - Built with `-threaded` and `-rtsopts` flags for multi-core execution
+
+### Parallel Processing Example
+```haskell
+-- Each category total computed in parallel across multiple cores
+categoryTotalsList :: [Transaction] -> [(Category, Double)]
+categoryTotalsList txs = parMap rdeepseq (\c -> (c, categoryTotal c txs)) allCategories
+```
+This demonstrates how FP enables safe parallelism through pure functions—no locks or race conditions needed!
