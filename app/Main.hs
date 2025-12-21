@@ -3,6 +3,7 @@ module Main where
 import DataTypes
 import IOHandler
 import Processing
+import System.IO (hFlush, stdout)
 
 main :: IO ()
 main = do
@@ -18,10 +19,12 @@ mainLoop txs mBudget = do
   putStrLn "4) Show summary & recommendations"
   putStrLn "5) Exit"
   putStr "Choose: "
+  hFlush stdout  -- Ensure prompt displays before waiting for input
   choice <- getLine
   case choice of
     "1" -> do
       putStr "CSV path: "
+      hFlush stdout
       path <- getLine
       loaded <- readTransactionsFromCSV path
       let newTxs = txs ++ loaded

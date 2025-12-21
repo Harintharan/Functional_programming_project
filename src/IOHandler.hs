@@ -9,24 +9,47 @@ import DataTypes
 import Processing (savingsRate, recommendations)
 import Utils
 import System.IO (hFlush, stdout)
+import Control.Exception (catch, IOException)
 
 readTransactionsFromCSV :: FilePath -> IO [Transaction]
 readTransactionsFromCSV path = do
-  content <- readFile path
-  let ls = lines content
-  pure (parseLines ls)
+  result <- catch (Just <$> readFile path) handleError
+  case result of
+    Nothing -> do
+      putStrLn $ "Error: Could not read file '" ++ path ++ "'. Please check the file path."
+      pure []
+    Just content -> do
+      let parsed = parseLines (lines content)
+      when (null parsed && not (null content)) $
+        putStrLn "Warning: No valid transactions found in file."
+      pure parsed
+  where
+    handleError :: IOException -> IO (Maybe String)
+    handleError _ = pure Nothing
+
+    when :: Bool -> IO () -> IO ()
+    when True action = action
+    when False _ = pure ()
 
 parseLines :: [String] -> [Transaction]
 parseLines = foldr parseOne []
   where
     parseOne :: String -> [Transaction] -> [Transaction]
-    parseOne line acc =
-      case wordsWhen (== ',') line of
-        [tStr, cStr, aStr, noteStr] ->
-          case (parseTxType tStr, parseCategory cStr, safeReadDouble aStr) of
-            (Just tt, Just cat, Just amt) -> Transaction tt cat amt noteStr : acc
-            _ -> acc
-        _ -> acc
+    parseOne line acc
+      -- Skip empty lines and comment lines starting with #
+      | null (filter (not . isSpace) line) = acc
+      | not (null line) && head line == '#' = acc
+      | otherwise = case wordsWhen (== ',') line of
+          [tStr, cStr, aStr, noteStr] ->
+            case (parseTxType tStr, parseCategory cStr, safeReadDouble aStr) of
+              (Just tt, Just cat, Just amt) | amt >= 0 -> 
+                Transaction tt cat amt noteStr : acc
+              (Just _, Just _, Just amt) | amt < 0 -> acc  -- Skip negative amounts
+              _ -> acc  -- Skip invalid entries
+          _ -> acc  -- Skip malformed lines
+    
+    isSpace :: Char -> Bool
+    isSpace c = c == ' ' || c == '\t' || c == '\n' || c == '\r'
 
 readBudgetPlanInteractive :: IO BudgetPlan
 readBudgetPlanInteractive = do
@@ -93,9 +116,12 @@ promptDouble msg = do
   hFlush stdout
   s <- getLine
   case safeReadDouble s of
-    Just d  -> pure d
+    Just d | d >= 0 -> pure d  -- Accept only non-negative amounts
+    Just _ -> do
+      putStrLn "Error: Amount must be positive or zero."
+      promptDouble msg
     Nothing -> do
-      putStrLn "Invalid number."
+      putStrLn "Error: Invalid number format. Please enter a valid number."
       promptDouble msg
 
 printSummaryReport :: Summary -> IO ()
