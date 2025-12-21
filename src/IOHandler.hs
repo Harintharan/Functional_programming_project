@@ -16,20 +16,30 @@ readTransactionsFromCSV path = do
   result <- catch (Just <$> readFile path) handleError
   case result of
     Nothing -> do
-      putStrLn $ "Error: Could not read file '" ++ path ++ "'. Please check the file path."
+      putStrLn $ "\n✗ Error: Could not read file '" ++ path ++ "'"
+      putStrLn "  Please check the file path and try again."
       pure []
     Just content -> do
       let parsed = parseLines (lines content)
-      when (null parsed && not (null content)) $
-        putStrLn "Warning: No valid transactions found in file."
-      pure parsed
+      if null parsed && not (null content)
+        then do
+          putStrLn "\n⚠ Warning: No valid transactions found in file."
+          putStrLn "  Check CSV format: type,category,amount,description"
+          pure []
+        else do
+          putStrLn $ "\n✓ Successfully loaded " ++ show (length parsed) ++ " transaction(s)"
+          showTransactionSummary parsed
+          pure parsed
   where
     handleError :: IOException -> IO (Maybe String)
     handleError _ = pure Nothing
 
-    when :: Bool -> IO () -> IO ()
-    when True action = action
-    when False _ = pure ()
+    showTransactionSummary :: [Transaction] -> IO ()
+    showTransactionSummary txs = do
+      let incomes = length [t | t <- txs, txType t == Income]
+      let expenses = length [t | t <- txs, txType t == Expense]
+      putStrLn $ "  - Income entries: " ++ show incomes
+      putStrLn $ "  - Expense entries: " ++ show expenses
 
 parseLines :: [String] -> [Transaction]
 parseLines = foldr parseOne []
@@ -53,62 +63,103 @@ parseLines = foldr parseOne []
 
 readBudgetPlanInteractive :: IO BudgetPlan
 readBudgetPlanInteractive = do
-  monthly <- promptDouble "Monthly overall expense limit: "
+  putStrLn "\n╔═══════════════════════════════════════╗"
+  putStrLn "║     BUDGET PLAN CONFIGURATION         ║"
+  putStrLn "╚═══════════════════════════════════════╝"
+  monthly <- promptDouble "\nEnter your monthly expense limit: $"
+  putStrLn "\nNow set limits for individual categories."
+  putStrLn "(Type 'y' to set a limit, or 'n' to skip)\n"
   perCat <- mapM askCatLimit allCategories
   let limits = foldr collect [] perCat
+  let numLimits = length limits
+  putStrLn "\n✓ Budget plan configured successfully!"
+  putStrLn $ "  - Monthly limit: $" ++ show monthly
+  putStrLn $ "  - Category limits set: " ++ show numLimits ++ " out of " ++ show (length allCategories)
   pure (BudgetPlan monthly limits)
   where
     askCatLimit :: Category -> IO (Maybe (Category, Double))
     askCatLimit cat = do
-      putStr ("Set limit for " ++ show cat ++ " (y/n)? ")
+      putStr ("  " ++ show cat ++ " - Set limit? (y/n): ")
       hFlush stdout
       ans <- getLine
-      case ans of
+      case map toLowerSafe ans of
         "y" -> do
-          lim <- promptDouble ("Limit for " ++ show cat ++ ": ")
+          lim <- promptDouble ("    Enter limit for " ++ show cat ++ ": $")
           pure (Just (cat, lim))
-        _ -> pure Nothing
+        "n" -> pure Nothing
+        _ -> do
+          putStrLn "    Invalid input. Please enter 'y' or 'n'."
+          askCatLimit cat
 
     collect :: Maybe (Category, Double) -> [(Category, Double)] -> [(Category, Double)]
     collect (Just x) acc = x : acc
     collect Nothing acc  = acc
 
+    toLowerSafe :: Char -> Char
+    toLowerSafe c
+      | 'A' <= c && c <= 'Z' = toEnum (fromEnum c + 32)
+      | otherwise = c
+
 readTransactionsInteractive :: IO [Transaction]
 readTransactionsInteractive = do
-  putStrLn "Enter transactions; type 'done' to finish."
+  putStrLn "\nEnter your transactions one by one."
+  putStrLn "Type 'done' when finished.\n"
   loop []
   where
     loop :: [Transaction] -> IO [Transaction]
     loop acc = do
-      putStr "Type (income/expense or done): "
+      putStrLn "\n─────────────────────────────────────────────────────"
+      putStrLn "Select transaction type:"
+      putStrLn "  1) Income"
+      putStrLn "  2) Expense"
+      putStrLn "  0) Done (finish entering transactions)"
+      putStr "\nYour choice: "
       hFlush stdout
-      tStr <- getLine
-      if tStr == "done"
-        then pure (reverse acc)
-        else do
-          case parseTxType tStr of
-            Nothing -> do
-              putStrLn "Invalid type."
-              loop acc
-            Just ttype -> do
-              cat <- promptCategory
-              amt <- promptDouble "Amount: "
-              putStr "Note: "
-              hFlush stdout
-              noteStr <- getLine
-              let tx = Transaction ttype cat amt noteStr
-              loop (tx : acc)
+      choice <- getLine
+      case choice of
+        "0" -> do
+          putStrLn $ "\n✓ Finished entering transactions. Total: " ++ show (length acc)
+          pure (reverse acc)
+        "1" -> do
+          cat <- promptCategoryNumbered
+          amt <- promptDouble "  Amount: $"
+          putStr "  Description/Note: "
+          hFlush stdout
+          noteStr <- getLine
+          let tx = Transaction Income cat amt noteStr
+          putStrLn "  ✓ Transaction recorded!"
+          loop (tx : acc)
+        "2" -> do
+          cat <- promptCategoryNumbered
+          amt <- promptDouble "  Amount: $"
+          putStr "  Description/Note: "
+          hFlush stdout
+          noteStr <- getLine
+          let tx = Transaction Expense cat amt noteStr
+          putStrLn "  ✓ Transaction recorded!"
+          loop (tx : acc)
+        _ -> do
+          putStrLn "  ✗ Invalid choice. Please enter 0, 1, or 2."
+          loop acc
 
-promptCategory :: IO Category
-promptCategory = do
-  putStr "Category (food/rent/transport/utilities/shopping/entertainment/other): "
+promptCategoryNumbered :: IO Category
+promptCategoryNumbered = do
+  putStrLn "\n  Select category:"
+  putStrLn "    [1] Food  [2] Rent  [3] Transport  [4] Utilities  [5] Shopping  [6] Entertainment  [7] Other"
+  putStr "\n  Your choice (1-7): "
   hFlush stdout
-  cStr <- getLine
-  case parseCategory cStr of
-    Just cat -> pure cat
-    Nothing  -> do
-      putStrLn "Invalid category."
-      promptCategory
+  choice <- getLine
+  case choice of
+    "1" -> pure Food
+    "2" -> pure Rent
+    "3" -> pure Transport
+    "4" -> pure Utilities
+    "5" -> pure Shopping
+    "6" -> pure Entertainment
+    "7" -> pure Other
+    _ -> do
+      putStrLn "  ✗ Invalid choice. Please enter a number between 1 and 7."
+      promptCategoryNumbered
 
 promptDouble :: String -> IO Double
 promptDouble msg = do
@@ -126,24 +177,36 @@ promptDouble msg = do
 
 printSummaryReport :: Summary -> IO ()
 printSummaryReport summary = do
-  putStrLn "\n==== Budget Summary ===="
-  putStrLn $ "Total Income  : " ++ formatMoney (totalIncome summary)
-  putStrLn $ "Total Expense : " ++ formatMoney (totalExpense summary)
-  putStrLn $ "Net Savings   : " ++ formatMoney (netSavings summary)
+  putStrLn "\n╔═══════════════════════════════════════════════════════╗"
+  putStrLn "║              📊 BUDGET SUMMARY REPORT 📊              ║"
+  putStrLn "╚═══════════════════════════════════════════════════════╝\n"
+  putStrLn "💰 Financial Overview:"
+  putStrLn "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+  putStrLn $ "  Total Income     : $" ++ formatMoney (totalIncome summary)
+  putStrLn $ "  Total Expenses   : $" ++ formatMoney (totalExpense summary)
+  putStrLn $ "  Net Savings      : $" ++ formatMoney (netSavings summary)
                 ++ " (" ++ formatPercent (savingsRate summary) ++ ")"
-  putStrLn "\nCategory Breakdown (expenses):"
+  putStrLn "\n📈 Category Breakdown (Expenses):"
+  putStrLn "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
   mapM_ printCat (categoryTotals summary)
-  putStrLn "\nOverspent Categories:"
+  putStrLn "\n⚠️  Budget Alert:"
+  putStrLn "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
   if null (overspentCats summary)
-     then putStrLn "  None"
-     else mapM_ printOver (overspentCats summary)
-  putStrLn "\nRecommendations:"
-  mapM_ (\r -> putStrLn ("- " ++ r)) (recommendations summary)
+     then putStrLn "  ✓ No overspending detected. Great job!"
+     else do
+       putStrLn "  ✗ Categories exceeding budget:"
+       mapM_ printOver (overspentCats summary)
+  putStrLn "\n💡 Smart Recommendations:"
+  putStrLn "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+  mapM_ (\r -> putStrLn ("  • " ++ r)) (recommendations summary)
+  putStrLn "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
   where
     printCat :: (Category, Double) -> IO ()
     printCat (cat, amt) =
-      putStrLn $ "  " ++ show cat ++ ": " ++ formatMoney amt
+      let catStr = show cat
+          padding = replicate (15 - length catStr) ' '
+      in putStrLn $ "  " ++ catStr ++ padding ++ ": $" ++ formatMoney amt
 
     printOver :: (Category, Double) -> IO ()
     printOver (cat, amt) =
-      putStrLn $ "  " ++ show cat ++ ": " ++ formatMoney amt ++ " over limit"
+      putStrLn $ "    • " ++ show cat ++ " - Exceeded by $" ++ formatMoney amt
